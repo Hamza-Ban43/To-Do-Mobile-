@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,8 @@ fun HomeScreen(
     onTaskClick: (TaskEntity) -> Unit,
     onDeleteClick: (TaskEntity) -> Unit,
     onToggleCompletion: (TaskEntity, Boolean) -> Unit,
-    onShareClick: (TaskEntity) -> Unit
+    onShareClick: (TaskEntity) -> Unit,
+    onAgentClick: () -> Unit = {}
 ) {
     var taskToDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var selectedFilter by remember { mutableStateOf("All") }
@@ -115,6 +117,7 @@ fun HomeScreen(
 
             Button(
                 onClick = onAddClick,
+                modifier = Modifier.testTag("home_add_task"),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -147,6 +150,14 @@ fun HomeScreen(
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
+        Button(
+            onClick = onAgentClick,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("AI Assistant")
+        }
+
         // Dashboard Progress Card
         DashboardCard(tasks = tasks)
 
@@ -163,6 +174,7 @@ fun HomeScreen(
                 val isSelected = selectedFilter == filter
                 Button(
                     onClick = { selectedFilter = filter },
+                    modifier = Modifier.testTag("filter_$filter"),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isSelected) {
@@ -288,7 +300,7 @@ fun HomeScreen(
                 }
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(modifier = Modifier.fillMaxSize().testTag("task_list")) {
                 items(sortedTasks, key = { it.id }) { task ->
                     TaskCard(
                         task = task,
@@ -408,6 +420,7 @@ fun HomeScreenPreview() {
         onTaskClick = {},
         onDeleteClick = {},
         onToggleCompletion = { _, _ -> },
-        onShareClick = {}
+        onShareClick = {},
+        onAgentClick = {}
     )
 }

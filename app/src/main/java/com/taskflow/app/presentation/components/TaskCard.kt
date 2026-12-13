@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ fun TaskCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
+                    modifier = Modifier.testTag("complete_task_${task.id}"),
                     checked = task.isCompleted,
                     onCheckedChange = { isChecked ->
                         onToggleCompletion(task, isChecked)
@@ -164,7 +166,7 @@ fun TaskCard(
 
                     IconButton(
                         onClick = { onDeleteClick(task) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(36.dp).testTag("delete_task_${task.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,

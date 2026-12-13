@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import com.taskflow.app.data.local.TaskDatabase
 import com.taskflow.app.data.local.TaskEntity
 import com.taskflow.app.presentation.addtask.AddTaskActivity
+import com.taskflow.app.presentation.agent.AgentActivity
 import com.taskflow.app.presentation.edit.EditTaskActivity
 import com.taskflow.app.presentation.home.HomeScreen
 import com.taskflow.app.ui.theme.TaskFlowTheme
@@ -38,6 +39,9 @@ class MainActivity : ComponentActivity() {
             TaskFlowTheme {
                 HomeScreen(
                     tasks = tasks,
+                    onAgentClick = {
+                        startActivity(Intent(this, AgentActivity::class.java))
+                    },
                     onAddClick = {
                         startActivity(Intent(this, AddTaskActivity::class.java))
                     },
