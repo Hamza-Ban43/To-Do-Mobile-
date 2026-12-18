@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/task_model.dart';
+import '../services/task_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dashboard_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/task_card.dart';
+import 'add_edit_task_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onAddClick;
@@ -16,7 +18,31 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final List<TaskModel> _tasks = [
+  List<TaskModel> _tasks = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTasks();
+  }
+
+  Future<void> _loadTasks() async {
+    final saved = await TaskStorage.load();
+    if (!mounted) return;
+    setState(() {
+      // First launch (nothing saved yet) shows the sample tasks; after that
+      // the stored list is used as-is, even if the user deleted everything.
+      _tasks = saved ?? _seedTasks();
+      _isLoading = false;
+    });
+  }
+
+  void _persist() {
+    TaskStorage.save(_tasks);
+  }
+
+  static List<TaskModel> _seedTasks() => [
     TaskModel(
       id: 1,
       title: 'Finish UI design project',
@@ -81,6 +107,56 @@ class _HomeScreenState extends State<HomeScreen> {
         _tasks[index] = task.copyWith(isCompleted: isCompleted);
       }
     });
+    _persist();
+  }
+
+  List<String> get _categories {
+    final seen = <String>{};
+    return _tasks
+        .map((t) => t.category.trim())
+        .where((c) => c.isNotEmpty && seen.add(c.toLowerCase()))
+        .toList();
+  }
+
+  int get _nextId =>
+      _tasks.fold<int>(0, (max, t) => t.id > max ? t.id : max) + 1;
+
+  void _handleAddClick() {
+    final callback = widget.onAddClick;
+    if (callback != null) {
+      callback();
+    } else {
+      _openAddEdit();
+    }
+  }
+
+  Future<void> _openAddEdit([TaskModel? task]) async {
+    final result = await Navigator.of(context).push<TaskModel>(
+      MaterialPageRoute(
+        builder: (_) => AddEditTaskScreen(
+          task: task,
+          existingCategories: _categories,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    setState(() {
+      final index =
+          task == null ? -1 : _tasks.indexWhere((t) => t.id == task.id);
+      if (index >= 0) {
+        _tasks[index] = result.copyWith(id: task!.id);
+      } else {
+        _tasks.add(result.copyWith(id: _nextId));
+      }
+    });
+    _persist();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(task == null ? 'Task added' : 'Task updated')),
+      );
   }
 
   void _onDeleteTask(TaskModel task) {
@@ -127,6 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {
                 _tasks.removeWhere((t) => t.id == task.id);
               });
+              _persist();
               Navigator.of(ctx).pop();
             },
             style: ElevatedButton.styleFrom(
@@ -191,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   ElevatedButton.icon(
-                    onPressed: widget.onAddClick,
+                    onPressed: _handleAddClick,
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Add Task'),
                     style: ElevatedButton.styleFrom(
@@ -343,14 +420,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Task List or Empty State
               Expanded(
-                child: tasksToDisplay.isEmpty
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : tasksToDisplay.isEmpty
                     ? EmptyState(
                         isFiltered: _selectedFilter != 'All',
                         onActionClick: () {
                           if (_selectedFilter != 'All') {
                             setState(() => _selectedFilter = 'All');
-                          } else if (widget.onAddClick != null) {
-                            widget.onAddClick!();
+                          } else {
+                            _handleAddClick();
                           }
                         },
                       )
@@ -374,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           final task = tasksToDisplay[index];
                           return TaskCard(
                             task: task,
-                            onTaskClick: (_) {},
+                            onTaskClick: _openAddEdit,
                             onToggleCompletion: _onToggleCompletion,
                             onShareClick: _onShareTask,
                             onDeleteClick: _onDeleteTask,
