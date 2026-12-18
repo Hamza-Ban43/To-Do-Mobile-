@@ -2,24 +2,17 @@ package com.taskflow.app.presentation.edit
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +23,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditTaskScreen(
     task: TaskEntity,
@@ -52,123 +46,178 @@ fun EditTaskScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(16.dp)
-    ) {
-        Text(
-            text = "Update Task",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        TextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("Title") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-        )
-
-        TextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text("Description") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        )
-
-        // User-friendly Date & Time Picker Button (DatePickerDialog & TimePickerDialog)
-        Button(
-            onClick = {
-                val calendar = Calendar.getInstance()
-                dueDateMillis?.let { calendar.timeInMillis = it }
-                DatePickerDialog(
-                    context,
-                    { _, year, month, dayOfMonth ->
-                        TimePickerDialog(
-                            context,
-                            { _, hourOfDay, minute ->
-                                calendar.set(year, month, dayOfMonth, hourOfDay, minute)
-                                dueDateMillis = calendar.timeInMillis
-                                dueDateStr = dateFormat.format(calendar.time)
-                            },
-                            calendar.get(Calendar.HOUR_OF_DAY),
-                            calendar.get(Calendar.MINUTE),
-                            true
-                        ).show()
-                    },
-                    calendar.get(Calendar.YEAR),
-                    calendar.get(Calendar.MONTH),
-                    calendar.get(Calendar.DAY_OF_MONTH)
-                ).show()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp)
-        ) {
-            Text(if (dueDateStr.isBlank()) "Select Due Date & Time" else "Due: $dueDateStr")
-        }
-
-        Text(
-            text = "Priority",
-            modifier = Modifier.padding(top = 16.dp)
-        )
-
-        Row(modifier = Modifier.padding(top = 8.dp)) {
-            priorities.forEach { item ->
-                Text(
-                    text = item,
-                    color = if (priority == item) Color.White else Color.Black,
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .background(
-                            if (priority == item) Color.DarkGray
-                            else Color.LightGray
-                        )
-                        .clickable { priority = item }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Edit Task", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onCancel) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 )
-            }
+            )
         }
-
-        TextField(
-            value = category,
-            onValueChange = { category = it },
-            label = { Text("Category") },
+    ) { paddingValues ->
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-        )
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Task Title *") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true
+            )
 
-        Row(modifier = Modifier.padding(top = 24.dp)) {
-            Button(
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text("Description (Optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                minLines = 3
+            )
+
+            // Date & Time Picker Button
+            OutlinedCard(
                 onClick = {
-                    if (title.isNotBlank()) {
-                        onSave(
-                            task.copy(
-                                title = title.trim(),
-                                description = description.trim(),
-                                priority = priority,
-                                category = category.trim().ifBlank { "Personal" },
-                                dueDate = dueDateMillis
-                            )
+                    val calendar = Calendar.getInstance()
+                    dueDateMillis?.let { calendar.timeInMillis = it }
+                    DatePickerDialog(
+                        context,
+                        { _, year, month, dayOfMonth ->
+                            TimePickerDialog(
+                                context,
+                                { _, hourOfDay, minute ->
+                                    calendar.set(year, month, dayOfMonth, hourOfDay, minute)
+                                    dueDateMillis = calendar.timeInMillis
+                                    dueDateStr = dateFormat.format(calendar.time)
+                                },
+                                calendar.get(Calendar.HOUR_OF_DAY),
+                                calendar.get(Calendar.MINUTE),
+                                true
+                            ).show()
+                        },
+                        calendar.get(Calendar.YEAR),
+                        calendar.get(Calendar.MONTH),
+                        calendar.get(Calendar.DAY_OF_MONTH)
+                    ).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (dueDateStr.isBlank()) "Select Due Date & Time" else "Due: $dueDateStr",
+                            style = MaterialTheme.typography.bodyLarge
                         )
                     }
+                    if (dueDateStr.isNotBlank()) {
+                        IconButton(onClick = {
+                            dueDateMillis = null
+                            dueDateStr = ""
+                        }) {
+                            (Icon(Icons.Default.Close, contentDescription = "Clear Date", modifier = Modifier.size(18.dp)))
+                        }
+                    }
                 }
-            ) {
-                Text("Update")
             }
 
-            Button(
-                onClick = onCancel,
-                modifier = Modifier.padding(start = 8.dp)
+            Text(
+                text = "Priority",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Cancel")
+                priorities.forEach { item ->
+                    val selected = priority == item
+                    FilterChip(
+                        selected = selected,
+                        onClick = { priority = item },
+                        label = { Text(item) },
+                        leadingIcon = if (selected) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = { Text("Category") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (title.isBlank()) {
+                            Toast.makeText(context, "Please enter a task title", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onSave(
+                                task.copy(
+                                    title = title.trim(),
+                                    description = description.trim(),
+                                    priority = priority,
+                                    category = category.trim().ifBlank { "Personal" },
+                                    dueDate = dueDateMillis
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Update Task", fontSize = 16.sp)
+                }
+
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Cancel", fontSize = 16.sp)
+                }
             }
         }
     }
