@@ -4,19 +4,25 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ChatHistory(context: Context) {
+interface ChatHistoryApi {
+    fun getHistory(): JSONArray
+    fun addMessage(role: String, message: String)
+    fun clearHistory()
+}
+
+class ChatHistory(context: Context) : ChatHistoryApi {
 
     private val preferences = context.getSharedPreferences(
         "agent_history",
         Context.MODE_PRIVATE
     )
 
-    fun getHistory(): JSONArray {
+    override fun getHistory(): JSONArray {
         val history = preferences.getString("messages", "[]")
         return JSONArray(history ?: "[]")
     }
 
-    fun addMessage(role: String, message: String) {
+    override fun addMessage(role: String, message: String) {
 
         val history = getHistory()
 
@@ -36,7 +42,7 @@ class ChatHistory(context: Context) {
             .apply()
     }
 
-    fun clearHistory() {
+    override fun clearHistory() {
         preferences.edit().clear().apply()
     }
 }

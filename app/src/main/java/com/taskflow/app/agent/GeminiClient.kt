@@ -10,7 +10,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class GeminiClient(private val apiKey: String) {
+interface GeminiApi {
+    suspend fun getResponse(systemPrompt: String, userPrompt: String): JSONObject
+}
+
+class GeminiClient(private val apiKey: String) : GeminiApi {
 
     private val client = OkHttpClient.Builder()
         .callTimeout(60, TimeUnit.SECONDS)
@@ -21,10 +25,14 @@ class GeminiClient(private val apiKey: String) {
     private val url =
         "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
-    suspend fun getResponse(
+    override suspend fun getResponse(
         systemPrompt: String,
         userPrompt: String
     ): JSONObject = withContext(Dispatchers.IO) {
+
+        if (apiKey.isBlank()) {
+            throw Exception("API key is missing or blank.")
+        }
 
         val body = JSONObject().apply {
 
@@ -64,20 +72,32 @@ class GeminiClient(private val apiKey: String) {
                 throw Exception("Gemini API Error: ${response.code}")
             }
 
-            val result = JSONObject(
-                response.body?.string()
-                    ?: throw Exception("Empty response")
-            )
+            val responseString = response.body?.string()
+                ?: throw Exception("Empty response body")
 
-            val text = result
-                .getJSONArray("candidates")
-                .getJSONObject(0)
-                .getJSONObject("content")
-                .getJSONArray("parts")
-                .getJSONObject(0)
-                .getString("text")
+            val result = JSONObject(responseString)
 
-            JSONObject(text)
+            val candidates = result.optJSONArray("candidates")
+            if (candidates == null || candidates.length() == 0) {
+                throw Exception("No candidates returned from Gemini")
+            }
+
+            val text = candidates
+                .getJSONObject(0)
+                .optJSONObject("content")
+                ?.optJSONArray("parts")
+                ?.getJSONObject(0)
+                ?.optString("text")
+                ?: throw Exception("Invalid response structure from Gemini")
+
+            try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                JSONObject().apply {
+                    put("action", "CHAT")
+                    put("message", text)
+                }
+            }
         }
     }
 }

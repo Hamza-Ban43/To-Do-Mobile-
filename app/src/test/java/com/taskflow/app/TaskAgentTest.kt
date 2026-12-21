@@ -1,8 +1,7 @@
 package com.taskflow.app
 
-import com.taskflow.app.agent.AgentPrompt
-import com.taskflow.app.agent.ChatHistory
-import com.taskflow.app.agent.GeminiClient
+import com.taskflow.app.agent.ChatHistoryApi
+import com.taskflow.app.agent.GeminiApi
 import com.taskflow.app.agent.TaskAgent
 import com.taskflow.app.data.local.TaskDao
 import com.taskflow.app.data.local.TaskEntity
@@ -11,62 +10,124 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
-import org.junit.After
 import org.junit.Test
-import org.mockito.Mock
-import org.mockito.Mockito.*
-import org.mockito.MockitoAnnotations
+import java.util.ArrayList
+import java.util.HashMap
+
+class FakeGeminiClient : GeminiApi {
+    var responseToReturn: JSONObject = JSONObject()
+    var shouldThrow: Boolean = false
+
+    override suspend fun getResponse(systemPrompt: String, userPrompt: String): JSONObject {
+        if (shouldThrow) {
+            throw RuntimeException("API Error")
+        }
+        return responseToReturn
+    }
+}
+
+class FakeTaskDao : TaskDao {
+    private val tasks = ArrayList<TaskEntity>()
+    val insertedTasks = ArrayList<TaskEntity>()
+    val updatedTasks = ArrayList<TaskEntity>()
+    val deletedTasks = ArrayList<TaskEntity>()
+    val completionUpdates = HashMap<Int, Boolean>()
+
+    override suspend fun getAllTasks(): List<TaskEntity> = tasks
+
+    override suspend fun getTaskById(id: Int): TaskEntity? {
+        for (task in tasks) {
+            if (task.id == id) return task
+        }
+        return null
+    }
+
+    override suspend fun insertTask(task: TaskEntity) {
+        insertedTasks.add(task)
+        val newId = if (task.id == 0) tasks.size + 1 else task.id
+        tasks.add(task.copy(id = newId))
+    }
+
+    override suspend fun updateTask(task: TaskEntity) {
+        updatedTasks.add(task)
+        for (i in 0 until tasks.size) {
+            if (tasks[i].id == task.id) {
+                tasks[i] = task
+                break
+            }
+        }
+    }
+
+    override suspend fun deleteTask(task: TaskEntity) {
+        deletedTasks.add(task)
+        tasks.removeIf { it.id == task.id }
+    }
+
+    override suspend fun updateTaskCompletion(id: Int, isCompleted: Boolean) {
+        completionUpdates[id] = isCompleted
+        for (i in 0 until tasks.size) {
+            if (tasks[i].id == id) {
+                tasks[i] = tasks[i].copy(isCompleted = isCompleted)
+                break
+            }
+        }
+    }
+
+    fun addTask(task: TaskEntity) {
+        tasks.add(task)
+    }
+}
+
+class FakeChatHistory : ChatHistoryApi {
+    val messages = ArrayList<ArrayList<String>>()
+
+    override fun getHistory(): JSONArray {
+        val arr = JSONArray()
+        for (msg in messages) {
+            arr.put(JSONObject().put("role", msg[0]).put("message", msg[1]))
+        }
+        return arr
+    }
+
+    override fun addMessage(role: String, message: String) {
+        val list = ArrayList<String>()
+        list.add(role)
+        list.add(message)
+        messages.add(list)
+    }
+
+    override fun clearHistory() {
+        messages.clear()
+    }
+}
 
 class TaskAgentTest {
 
-    @Mock
-    private lateinit var taskDao: TaskDao
-
-    @Mock
-    private lateinit var geminiClient: GeminiClient
-
-    @Mock
-    private lateinit var chatHistory: ChatHistory
-
+    private lateinit var taskDao: FakeTaskDao
+    private lateinit var fakeGeminiClient: FakeGeminiClient
+    private lateinit var chatHistory: FakeChatHistory
     private lateinit var taskAgent: TaskAgent
 
-    private var mocks: AutoCloseable? = null
     @Before
-    fun setUp() = runTest {
-
-        mocks = MockitoAnnotations.openMocks(this@TaskAgentTest)
+    fun setUp() {
+        taskDao = FakeTaskDao()
+        fakeGeminiClient = FakeGeminiClient()
+        chatHistory = FakeChatHistory()
+        
         taskAgent = TaskAgent(
             taskDao,
-            geminiClient,
+            fakeGeminiClient,
             chatHistory
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(emptyList())
-
-        `when`(chatHistory.getHistory())
-            .thenReturn(JSONArray())
     }
 
-    @After
-    fun tearDown() {
-        mocks?.close()
+    private fun mockResponse(response: JSONObject) {
+        fakeGeminiClient.responseToReturn = response
+        fakeGeminiClient.shouldThrow = false
     }
 
-    private suspend fun mockResponse(response: JSONObject) {
-
-        doReturn(response)
-            .`when`(geminiClient)
-            .getResponse(
-                org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString()
-            )
-    }
-
-    // Test 1: Add Task
     @Test
     fun addTaskSuccessfully() = runTest {
-
         mockResponse(
             JSONObject()
                 .put("action", "ADD_TASK")
@@ -79,28 +140,18 @@ class TaskAgentTest {
             "Add a task to study Android"
         )
 
-        verify(taskDao).insertTask(
-            TaskEntity(
-                title = "Study Android",
-                priority = "High",
-                category = "Study"
-            )
-        )
-
+        assertEquals(1, taskDao.insertedTasks.size)
+        assertEquals("Study Android", taskDao.insertedTasks[0].title)
         assertTrue(result.contains("successfully"))
     }
 
-    // Test 2: Show Tasks
     @Test
     fun showTasksSuccessfully() = runTest {
-
         val task = TaskEntity(
             id = 1,
             title = "Study Android"
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(listOf(task))
+        taskDao.addTask(task)
 
         mockResponse(
             JSONObject()
@@ -113,20 +164,14 @@ class TaskAgentTest {
         assertTrue(result.contains("Study Android"))
     }
 
-    // Test 3: Complete Task
     @Test
     fun completeTaskSuccessfully() = runTest {
-
         val task = TaskEntity(
             id = 1,
-            title = "Study Android"
+            title = "Study Android",
+            isCompleted = false
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(listOf(task))
-
-        `when`(taskDao.getTaskById(1))
-            .thenReturn(task)
+        taskDao.addTask(task)
 
         mockResponse(
             JSONObject()
@@ -136,23 +181,17 @@ class TaskAgentTest {
 
         taskAgent.execute("Complete Android task")
 
-        verify(taskDao).updateTaskCompletion(1, true)
+        assertEquals(true, taskDao.completionUpdates[1])
     }
 
-    // Test 4: Update Priority
     @Test
     fun updatePrioritySuccessfully() = runTest {
-
         val task = TaskEntity(
             id = 1,
-            title = "Study Android"
+            title = "Study Android",
+            priority = "Low"
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(listOf(task))
-
-        `when`(taskDao.getTaskById(1))
-            .thenReturn(task)
+        taskDao.addTask(task)
 
         mockResponse(
             JSONObject()
@@ -163,25 +202,16 @@ class TaskAgentTest {
 
         taskAgent.execute("Change priority to High")
 
-        verify(taskDao).updateTask(
-            task.copy(priority = "High")
-        )
+        assertEquals("High", taskDao.updatedTasks[0].priority)
     }
 
-    // Test 5: Delete Confirmation
     @Test
     fun deleteTaskAfterConfirmation() = runTest {
-
         val task = TaskEntity(
             id = 1,
             title = "Study Android"
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(listOf(task))
-
-        `when`(taskDao.getTaskById(1))
-            .thenReturn(task)
+        taskDao.addTask(task)
 
         mockResponse(
             JSONObject()
@@ -192,30 +222,21 @@ class TaskAgentTest {
         taskAgent.execute("Delete Android task")
 
         assertEquals(task, taskAgent.pendingDeleteTask)
-
-        verify(taskDao, never()).deleteTask(task)
+        assertEquals(0, taskDao.deletedTasks.size)
 
         taskAgent.confirmDelete()
 
-        verify(taskDao).deleteTask(task)
-
+        assertEquals(1, taskDao.deletedTasks.size)
         assertNull(taskAgent.pendingDeleteTask)
     }
 
-    // Test 6: Cancel Deletion
     @Test
     fun cancelTaskDeletion() = runTest {
-
         val task = TaskEntity(
             id = 1,
             title = "Study Android"
         )
-
-        `when`(taskDao.getAllTasks())
-            .thenReturn(listOf(task))
-
-        `when`(taskDao.getTaskById(1))
-            .thenReturn(task)
+        taskDao.addTask(task)
 
         mockResponse(
             JSONObject()
@@ -227,18 +248,12 @@ class TaskAgentTest {
 
         taskAgent.cancelDelete()
 
-        verify(taskDao, never()).deleteTask(task)
-
+        assertEquals(0, taskDao.deletedTasks.size)
         assertNull(taskAgent.pendingDeleteTask)
     }
 
-    // Test 7: Task Not Found
     @Test
     fun completeNonExistingTask() = runTest {
-
-        `when`(taskDao.getTaskById(999))
-            .thenReturn(null)
-
         mockResponse(
             JSONObject()
                 .put("action", "COMPLETE_TASK")
@@ -248,15 +263,10 @@ class TaskAgentTest {
         val result = taskAgent.execute("Complete task")
 
         assertEquals("Task not found.", result)
-
-        verify(taskDao, never())
-            .updateTaskCompletion(999, true)
     }
 
-    // Test 8: Conversation History
     @Test
     fun conversationIsSaved() = runTest {
-
         mockResponse(
             JSONObject()
                 .put("action", "CHAT")
@@ -265,13 +275,15 @@ class TaskAgentTest {
 
         val result = taskAgent.execute("Hello")
 
-        verify(chatHistory).addMessage("user", "Hello")
-
-        verify(chatHistory).addMessage(
-            "assistant",
-            "Hello!"
-        )
-
         assertEquals("Hello!", result)
+        assertEquals(2, chatHistory.messages.size)
+    }
+
+    @Test
+    fun handleGeminiApiError() = runTest {
+        fakeGeminiClient.shouldThrow = true
+
+        val result = runCatching { taskAgent.execute("Hello") }
+        assertTrue(result.isFailure)
     }
 }

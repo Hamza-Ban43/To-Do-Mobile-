@@ -9,8 +9,8 @@ import java.time.ZoneId
 
 class TaskAgent(
     private val taskDao: TaskDao,
-    private val geminiClient: GeminiClient,
-    private val chatHistory: ChatHistory
+    private val geminiClient: GeminiApi,
+    private val chatHistory: ChatHistoryApi
 ) {
     var pendingDeleteTask: TaskEntity? = null
         private set
