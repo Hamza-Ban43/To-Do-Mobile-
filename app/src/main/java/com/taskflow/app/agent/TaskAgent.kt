@@ -187,4 +187,6 @@ class TaskAgent(
 
         return "Deletion cancelled."
     }
+
+    fun getChatHistory() = chatHistory.getHistory()
 }

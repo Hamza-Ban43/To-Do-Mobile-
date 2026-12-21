@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.taskflow.app.agent.TaskAgent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.Int
 
 data class ChatMessage(
     val text: String,
@@ -31,12 +32,26 @@ fun AgentScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val messages = remember {
-        mutableStateListOf(
-            ChatMessage(
-                "Hello! How can I help you manage your tasks?",
-                false
+        val history = taskAgent.getChatHistory()
+        val list = mutableStateListOf<ChatMessage>()
+        if (history.length() == 0) {
+            list.add(
+                ChatMessage(
+                    "Hello! How can I help you manage your tasks?",
+                    false
+                )
             )
-        )
+        } else {
+            var i = 0
+            while (i < history.length()) {
+                val item = history.getJSONObject(i)
+                val role = item.optString("role")
+                val msg = item.optString("message")
+                list.add(ChatMessage(msg, role == "assistant"))
+                i += 1
+            }
+        }
+        list
     }
 
     val scope = rememberCoroutineScope()
