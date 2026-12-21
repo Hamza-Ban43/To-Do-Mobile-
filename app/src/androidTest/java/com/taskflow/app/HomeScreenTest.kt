@@ -204,7 +204,7 @@ class HomeScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule
-            .onNodeWithText("Delete task?")
+            .onNodeWithText("Delete Task")
             .assertIsDisplayed()
     }
 
@@ -236,7 +236,7 @@ class HomeScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule
-            .onNodeWithText("Delete task?")
+            .onNodeWithText("Delete Task")
             .assertIsDisplayed()
 
         composeTestRule
@@ -244,7 +244,7 @@ class HomeScreenTest {
             .performClick()
 
         composeTestRule
-            .onNodeWithText("Delete task?")
+            .onNodeWithText("Delete Task")
             .assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("task_list").performScrollToIndex(0)
@@ -287,7 +287,7 @@ class HomeScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule
-            .onNodeWithText("Delete task?")
+            .onNodeWithText("Delete Task")
             .assertIsDisplayed()
 
         composeTestRule

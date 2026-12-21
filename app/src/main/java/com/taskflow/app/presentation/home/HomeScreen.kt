@@ -216,7 +216,8 @@ fun HomeScreen(
                                     checked = task.isCompleted,
                                     onCheckedChange = { isChecked ->
                                         onToggleCompletion(task, isChecked)
-                                    }
+                                    },
+                                    modifier = Modifier.testTag("complete_task_${task.id}")
                                 )
 
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -307,7 +308,10 @@ fun HomeScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
-                                    IconButton(onClick = { taskToDelete = task }) {
+                                    IconButton(
+                                        onClick = { taskToDelete = task },
+                                        modifier = Modifier.testTag("delete_task_${task.id}")
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "Delete",
